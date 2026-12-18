@@ -1764,52 +1764,44 @@
   const PWA = {
     deferredPrompt: null,
 
-    /** Generates a 180x180 PNG apple-touch-icon so iPhone/iPad Safari shows a crisp app icon */
+    /** Generates a 180x180 PNG apple-touch-icon (open book on blue gradient) */
     generateAppleTouchIcon() {
       try {
+        const size = 180;
         const canvas = document.createElement('canvas');
-        canvas.width = 180;
-        canvas.height = 180;
+        canvas.width = size;
+        canvas.height = size;
         const ctx = canvas.getContext('2d');
 
-        // Background
-        ctx.fillStyle = '#3b82f6';
-        ctx.fillRect(0, 0, 180, 180);
+        ctx.scale(size / 512, size / 512);
 
-        // Tilted back card
-        ctx.save();
-        ctx.translate(90, 96);
-        ctx.rotate(-0.11);
-        ctx.fillStyle = '#93c5fd';
-        ctx.beginPath();
-        ctx.roundRect(-48, -56, 96, 112, 13);
-        ctx.fill();
-        ctx.restore();
+        // Full-bleed gradient (iOS applies its own rounded mask)
+        const bg = ctx.createLinearGradient(0, 0, 512, 512);
+        bg.addColorStop(0, '#60a5fa');
+        bg.addColorStop(0.5, '#3b82f6');
+        bg.addColorStop(1, '#1d4ed8');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 512, 512);
 
-        // Front white card
+        // Subtle bottom cover arc
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 14;
+        ctx.lineCap = 'round';
+        ctx.stroke(new Path2D('M114 374 C162 366 218 372 256 396 C294 372 350 366 398 374'));
+
+        // Left & right white pages
         ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.roundRect(42, 32, 96, 114, 13);
-        ctx.fill();
+        ctx.fill(new Path2D('M248 182 C214 152 154 146 110 154 C100 156 94 164 94 174 L94 334 C94 344 102 352 112 350 C156 342 214 348 248 374 Z'));
+        ctx.fill(new Path2D('M264 182 C298 152 358 146 402 154 C412 156 418 164 418 174 L418 334 C418 344 410 352 400 350 C356 342 298 348 264 374 Z'));
 
-        // Text bars
-        ctx.fillStyle = '#3b82f6';
-        ctx.fillRect(58, 62, 64, 9);
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillRect(58, 82, 48, 7);
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(58, 98, 56, 7);
-
-        // Green dot
-        ctx.fillStyle = '#22c55e';
-        ctx.beginPath();
-        ctx.arc(90, 125, 8.5, 0, Math.PI * 2);
-        ctx.fill();
+        // Bookmark cutout seamlessly matching background gradient
+        ctx.fillStyle = bg;
+        ctx.fill(new Path2D('M326 146 L368 146 L368 232 L347 215 L326 232 Z'));
 
         const link = document.getElementById('appleTouchIcon');
         if (link) link.href = canvas.toDataURL('image/png');
       } catch (_) {
-        // Ignore if canvas.roundRect is unavailable on very old browsers
+        // Fallback silently on older browsers
       }
     },
 
