@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#3b82f6" />
+  <meta name="description" content="Офлайн-приложение для интервального повторения карточек (аналог Anki)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>FlashCards — Интервальное повторение</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon-192.svg" />
+  <link rel="apple-touch-icon" href="icon-192.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Верхняя панель навигации -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="brand" id="btnHome" title="На главную">
+        <span class="brand-icon" aria-hidden="true">◈</span>
+        <span class="brand-name">FlashCards</span>
+      </button>
+    </div>
+
+    <nav class="nav-tabs" aria-label="Основная навигация">
+      <button class="nav-btn active" data-view="decks">Колоды</button>
+      <button class="nav-btn" data-view="browser">Браузер</button>
+      <button class="nav-btn" data-view="stats">Статистика</button>
+      <button class="nav-btn" data-view="io">Импорт / Экспорт</button>
+    </nav>
+
+    <div class="topbar-right">
+      <button class="btn btn-sm btn-primary hidden" id="btnInstallApp" title="Установить как приложение">
+        ⬇ Установить
+      </button>
+      <button class="btn btn-sm btn-ghost" id="btnQuickAdd" title="Добавить карточку">+ Карточка</button>
+      <button class="icon-btn" id="btnTheme" title="Переключить тему" aria-label="Переключить тему">🌙</button>
+    </div>
+  </header>
+
+  <!-- Основное содержимое -->
+  <main class="container">
+    <!-- 1. ЭКРАН КОЛОД -->
+    <section id="view-decks" class="view active">
+      <div class="view-header">
+        <div>
+          <h1>Колоды</h1>
+          <p class="subtitle">Используйте <code>::</code> в названии для вложенности, например <code>Химия::Органика</code></p>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-primary" id="btnNewDeck">+ Новая колода</button>
+        </div>
+      </div>
+
+      <div class="deck-table-head">
+        <div class="dt-name">Колода</div>
+        <div class="dt-counts">
+          <span class="badge-label new">Новые</span>
+          <span class="badge-label learn">Изуч.</span>
+          <span class="badge-label review">Повт.</span>
+        </div>
+        <div class="dt-actions">Действия</div>
+      </div>
+
+      <div id="deckList" class="deck-list"></div>
+      <div id="decksEmpty" class="empty-state hidden">
+        <p>У вас пока нет колод. Создайте первую колоду или импортируйте карточки.</p>
+        <button class="btn btn-primary" id="btnNewDeckEmpty">Создать колоду</button>
+      </div>
+    </section>
+
+    <!-- 2. РЕЖИМ ОБУЧЕНИЯ -->
+    <section id="view-study" class="view">
+      <div class="study-topbar">
+        <button class="btn btn-sm btn-ghost" id="btnStudyBack">← К колодам</button>
+        <div class="study-deck-title" id="studyDeckTitle">Колода</div>
+        <div class="study-counters" id="studyCounters" aria-label="Осталось карточек">
+          <span class="cnt new" title="Новые">0</span>
+          <span class="cnt learn" title="Изучаемые">0</span>
+          <span class="cnt review" title="К повторению">0</span>
+        </div>
+      </div>
+
+      <div class="study-stage" id="studyStage">
+        <div class="flashcard" id="flashcard">
+          <div class="card-meta">
+            <span class="card-type-pill" id="studyCardType">Простая</span>
+            <span class="card-tags" id="studyCardTags"></span>
+            <div class="card-tools">
+              <button class="icon-btn-sm" id="btnUndo" title="Отменить последний ответ (Z)" disabled>↶</button>
+              <button class="icon-btn-sm" id="btnEditCurrent" title="Редактировать карточку">✎</button>
+            </div>
+          </div>
+
+          <div class="card-content card-front" id="studyFront"></div>
+
+          <div class="card-divider hidden" id="studyDivider"></div>
+
+          <div class="card-content card-back hidden" id="studyBack"></div>
+        </div>
+      </div>
+
+      <div class="study-done hidden" id="studyDone">
+        <div class="done-icon">🎉</div>
+        <h2>На сегодня всё готово!</h2>
+        <p>Вы прошли все доступные карточки в этой колоде.</p>
+        <button class="btn btn-primary" id="btnDoneBack">Вернуться к колодам</button>
+      </div>
+
+      <!-- Нижняя панель кнопок (крупная на телефоне) -->
+      <div class="study-controls" id="studyControls">
+        <button class="btn btn-primary btn-show-answer" id="btnShowAnswer">
+          Показать ответ <span class="kbd">Пробел</span>
+        </button>
+
+        <div class="rating-grid hidden" id="ratingGrid">
+          <button class="rate-btn rate-again" data-rating="1">
+            <span class="rate-title">Снова</span>
+            <span class="rate-interval" id="int-1">&lt;1м</span>
+            <span class="kbd">1</span>
+          </button>
+          <button class="rate-btn rate-hard" data-rating="2">
+            <span class="rate-title">Трудно</span>
+            <span class="rate-interval" id="int-2">6м</span>
+            <span class="kbd">2</span>
+          </button>
+          <button class="rate-btn rate-good" data-rating="3">
+            <span class="rate-title">Хорошо</span>
+            <span class="rate-interval" id="int-3">10м</span>
+            <span class="kbd">3</span>
+          </button>
+          <button class="rate-btn rate-easy" data-rating="4">
+            <span class="rate-title">Легко</span>
+            <span class="rate-interval" id="int-4">4д</span>
+            <span class="kbd">4</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. БРАУЗЕР КАРТОЧЕК -->
+    <section id="view-browser" class="view">
+      <div class="view-header">
+        <div>
+          <h1>Браузер карточек</h1>
+          <p class="subtitle" id="browserSummary">0 карточек</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-primary" id="btnBrowserAdd">+ Новая карточка</button>
+        </div>
+      </div>
+
+      <div class="browser-toolbar">
+        <input type="search" id="browserSearch" class="input" placeholder="Поиск по вопросу, ответу или тегу..." />
+        <select id="browserDeckFilter" class="input">
+          <option value="">Все колоды</option>
+        </select>
+        <select id="browserStateFilter" class="input">
+          <option value="">Любой статус</option>
+          <option value="new">Новые</option>
+          <option value="learning">Изучаемые</option>
+          <option value="review">К повторению / Повторение</option>
+          <option value="relearning">Переучивание</option>
+        </select>
+      </div>
+
+      <div class="bulk-bar hidden" id="bulkBar">
+        <span id="bulkCount">Выбрано: 0</span>
+        <div class="bulk-actions">
+          <select id="bulkTargetDeck" class="input input-sm"></select>
+          <button class="btn btn-sm" id="btnBulkMove">Перенести</button>
+          <input type="text" id="bulkTagInput" class="input input-sm" placeholder="Тег для добавления" />
+          <button class="btn btn-sm" id="btnBulkTag">+ Тег</button>
+          <button class="btn btn-sm btn-danger" id="btnBulkDelete">Удалить</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="col-check"><input type="checkbox" id="browserSelectAll" aria-label="Выбрать все" /></th>
+              <th class="sortable" data-sort="front">Вопрос ↕</th>
+              <th class="sortable" data-sort="deck">Колода ↕</th>
+              <th class="sortable" data-sort="state">Статус ↕</th>
+              <th class="sortable" data-sort="interval">Интервал ↕</th>
+              <th class="sortable" data-sort="due">След. показ ↕</th>
+              <th>Теги</th>
+              <th>Действия</th>
+            </tr>
+          </thead>
+          <tbody id="browserBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. СТАТИСТИКА -->
+    <section id="view-stats" class="view">
+      <div class="view-header">
+        <div>
+          <h1>Статистика</h1>
+          <p class="subtitle">Ваш прогресс обучения и активность</p>
+        </div>
+      </div>
+
+      <div class="stats-kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-value" id="statToday">0</div>
+          <div class="kpi-label">Повторений сегодня</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value" id="statStreak">0 дн.</div>
+          <div class="kpi-label">Серия подряд</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value" id="statTotalCards">0</div>
+          <div class="kpi-label">Всего карточек</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value" id="statMaturePct">0%</div>
+          <div class="kpi-label">Зрелые (≥21 дн.)</div>
+        </div>
+      </div>
+
+      <div class="stats-card">
+        <h2>Распределение карточек</h2>
+        <div class="dist-bar" id="distBar"></div>
+        <div class="dist-legend" id="distLegend"></div>
+      </div>
+
+      <div class="stats-card">
+        <h2>Повторения за последние 30 дней</h2>
+        <div class="chart-wrap">
+          <canvas id="chart30Days" width="900" height="260"></canvas>
+        </div>
+      </div>
+
+      <div class="stats-card">
+        <h2>Тепловая карта активности (180 дней)</h2>
+        <div class="heatmap-wrap">
+          <div class="heatmap-grid" id="heatmapGrid"></div>
+          <div class="heatmap-legend">
+            <span>Меньше</span>
+            <span class="hm-cell lvl-0"></span>
+            <span class="hm-cell lvl-1"></span>
+            <span class="hm-cell lvl-2"></span>
+            <span class="hm-cell lvl-3"></span>
+            <span class="hm-cell lvl-4"></span>
+            <span>Больше</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. ИМПОРТ / ЭКСПОРТ И РЕЗЕРВНАЯ КОПИЯ -->
+    <section id="view-io" class="view">
+      <div class="view-header">
+        <div>
+          <h1>Импорт и экспорт</h1>
+          <p class="subtitle">Перенос карточек и резервное копирование базы данных</p>
+        </div>
+      </div>
+
+      <div class="io-grid">
+        <div class="stats-card">
+          <h2>Быстрый импорт текста</h2>
+          <p class="muted">По одной карточке на строку в формате <code>вопрос;ответ</code></p>
+          <div class="form-row">
+            <label for="txtImportDeck">Целевая колода</label>
+            <select id="txtImportDeck" class="input"></select>
+          </div>
+          <div class="form-row">
+            <label for="txtImportType">Тип карточки</label>
+            <select id="txtImportType" class="input">
+              <option value="basic">Простая</option>
+              <option value="reverse">Простая с обратной</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="txtImportArea">Текст</label>
+            <textarea id="txtImportArea" class="input" rows="5" placeholder="H₂O;Вода&#10;CO₂;Углекислый газ"></textarea>
+          </div>
+          <button class="btn btn-primary" id="btnImportText">Импортировать строки</button>
+        </div>
+
+        <div class="stats-card">
+          <h2>Импорт из файла (CSV / JSON)</h2>
+          <p class="muted">CSV: колонки <code>deck,type,front,back,tags</code> (или <code>вопрос;ответ</code>). JSON: массив заметок.</p>
+          <div class="form-row">
+            <label for="fileImportDeck">Колода по умолчанию</label>
+            <select id="fileImportDeck" class="input"></select>
+          </div>
+          <div class="form-row">
+            <input type="file" id="fileImportInput" accept=".csv,.json,.txt" class="input" />
+          </div>
+          <div class="io-buttons">
+            <button class="btn" id="btnExportCSV">Экспорт в CSV</button>
+            <button class="btn" id="btnExportJSON">Экспорт карточек (JSON)</button>
+          </div>
+        </div>
+
+        <div class="stats-card io-backup-card">
+          <h2>Резервная копия всей базы</h2>
+          <p class="muted">
+            Сохраняет все колоды, карточки, изображения, настройки и историю повторений в один файл.
+            Регулярно делайте копию, чтобы не потерять данные при очистке браузера.
+          </p>
+          <div class="io-buttons">
+            <button class="btn btn-primary" id="btnBackupCreate">⬇ Скачать резервную копию</button>
+            <label class="btn btn-outline file-label">
+              ⬆ Восстановить из файла
+              <input type="file" id="btnBackupRestore" accept=".json" hidden />
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- МОДАЛЬНОЕ ОКНО: КОЛОДА (СОЗДАНИЕ / ПЕРЕИМЕНОВАНИЕ) -->
+  <div class="modal-backdrop hidden" id="modalDeck">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalDeckTitle">Новая колода</h3>
+        <button class="icon-btn-sm" data-close="modalDeck">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label for="deckNameInput">Название (используйте <code>::</code> для вложенности)</label>
+          <input type="text" id="deckNameInput" class="input" placeholder="Например: Химия::Органика" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" data-close="modalDeck">Отмена</button>
+        <button class="btn btn-primary" id="btnSaveDeck">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: НАСТРОЙКИ КОЛОДЫ (SM-2) -->
+  <div class="modal-backdrop hidden" id="modalDeckSettings">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalDeckSettingsTitle">Настройки колоды</h3>
+        <button class="icon-btn-sm" data-close="modalDeckSettings">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="setNewPerDay">Новых карточек в день</label>
+            <input type="number" id="setNewPerDay" class="input" min="0" max="999" />
+          </div>
+          <div class="form-row">
+            <label for="setMaxReviews">Максимум повторов в день</label>
+            <input type="number" id="setMaxReviews" class="input" min="0" max="9999" />
+          </div>
+          <div class="form-row">
+            <label for="setSteps">Шаги изучения (в минутах, через пробел)</label>
+            <input type="text" id="setSteps" class="input" placeholder="1 10" />
+          </div>
+          <div class="form-row">
+            <label for="setEase">Ease factor по умолчанию (%)</label>
+            <input type="number" id="setEase" class="input" min="130" max="400" step="5" />
+          </div>
+          <div class="form-row">
+            <label for="setGraduating">Интервал выпуска (дн.)</label>
+            <input type="number" id="setGraduating" class="input" min="1" max="30" />
+          </div>
+          <div class="form-row">
+            <label for="setEasyInt">Интервал «Легко» (дн.)</label>
+            <input type="number" id="setEasyInt" class="input" min="1" max="60" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" data-close="modalDeckSettings">Отмена</button>
+        <button class="btn btn-primary" id="btnSaveDeckSettings">Сохранить настройки</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: РЕДАКТОР КАРТОЧКИ / ЗАМЕТКИ -->
+  <div class="modal-backdrop hidden" id="modalNote">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="modalNoteTitle">Новая карточка</h3>
+        <button class="icon-btn-sm" data-close="modalNote">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="noteDeckSelect">Колода</label>
+            <select id="noteDeckSelect" class="input"></select>
+          </div>
+          <div class="form-row">
+            <label for="noteTypeSelect">Тип</label>
+            <select id="noteTypeSelect" class="input">
+              <option value="basic">Простая</option>
+              <option value="reverse">Простая с обратной (2 карточки)</option>
+              <option value="cloze">Cloze — пропуски ({{c1::текст}})</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Панель форматирования -->
+        <div class="rte-toolbar" aria-label="Форматирование текста">
+          <button type="button" class="rte-btn" data-cmd="bold" title="Жирный"><b>B</b></button>
+          <button type="button" class="rte-btn" data-cmd="italic" title="Курсив"><i>I</i></button>
+          <button type="button" class="rte-btn" data-cmd="insertUnorderedList" title="Маркированный список">• Список</button>
+          <button type="button" class="rte-btn" data-cmd="insertOrderedList" title="Нумерованный список">1. Список</button>
+          <button type="button" class="rte-btn" data-cmd="subscript" title="Нижний индекс (H₂O)">X<sub>2</sub></button>
+          <button type="button" class="rte-btn" data-cmd="superscript" title="Верхний индекс (x²)">X<sup>2</sup></button>
+          <button type="button" class="rte-btn" id="btnInsertCloze" title="Обернуть выделение в Cloze">[c1]</button>
+          <label class="rte-btn file-label" title="Вставить изображение">
+            🖼 Фото
+            <input type="file" id="rteImageInput" accept="image/*" hidden />
+          </label>
+          <button type="button" class="rte-btn" data-cmd="removeFormat" title="Очистить формат">T×</button>
+        </div>
+
+        <div class="form-row">
+          <label id="noteFrontLabel" for="noteFront">Лицевая сторона (вопрос)</label>
+          <div id="noteFront" class="rte-editor" contenteditable="true" data-placeholder="Введите вопрос..."></div>
+        </div>
+
+        <div class="form-row">
+          <label id="noteBackLabel" for="noteBack">Обратная сторона (ответ)</label>
+          <div id="noteBack" class="rte-editor" contenteditable="true" data-placeholder="Введите ответ..."></div>
+        </div>
+
+        <div class="form-row">
+          <label for="noteTags">Теги (через запятую или пробел)</label>
+          <input type="text" id="noteTags" class="input" placeholder="химия, формулы, экзамен" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" data-close="modalNote">Закрыть</button>
+        <button class="btn" id="btnSaveNoteAddAnother">Сохранить и ещё</button>
+        <button class="btn btn-primary" id="btnSaveNote">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Всплывающие уведомления -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
